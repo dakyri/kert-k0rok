@@ -10,7 +10,16 @@ s.waitForBoot({
 		ServerQuit.removeAll;
 		ServerTree.removeAll;
 		CmdPeriod.removeAll;
-		if (~k0rok != nil, {~k0rok.cull}, {"No loose bits".postln});
+		if (~k0rok != nil) {
+			~k0rok.cull;
+			if (~k0rok.kert_runner != nil) {
+				~k0rok.kert_runner.stop;
+				~k0rok.kert_runner.free;
+				~k0rok.kert_runner = nil;
+			};
+		} {
+			"No loose bits".postln
+		};
 		"cleaned up...".postln;
 	};
 	ServerQuit.add(~cleanup);
@@ -175,6 +184,7 @@ s.waitForBoot({
 				preFadeLag: pre_fade_lag,
 				fall_generation: rrand(5, 10),
 				fall_chance: rrand(0.1, 0.50),
+				kert_runner: nil,
 
 				/*! dowa most of the normal running setup here */
 				init: { | self |
@@ -245,7 +255,7 @@ s.waitForBoot({
 								.linlin(-1, 1, cutoff_base - 0.15, cutoff_base + 0.15)}),
 						pan: Ndef(self.tos('pan_lf'),
 							{ SinOsc.kr(pan_lfrate).linlin(-1, 1, panc - pan_w, panc + pan_w)}),
-						attackT: Pdup(2, Pwhite(0.5, Pkey(\generation)/2)),
+						attackT: Pdup(2, Pwhite(1.0, Pkey(\generation))),
 						decayT: Pdup(2, Pwhite(0.5, Pkey(\generation)/2)),
 						gateT: Pdup(2, Pwhite(0.5, Pkey(\generation)/2)),
 						restT: Pdup(2, Pwhite(2*Pkey(\generation), 2.5 * Pkey(\generation))),
@@ -270,8 +280,10 @@ s.waitForBoot({
 						var decay_t;
 						var attack_t;
 						if (self.state != 'flowering') {
+							postf("exiting attempted prune of syn %, state %\n", self.synth_n.nodeID, self.state);
 							^("already exiting")
 						};
+						self.state = "pre-pruning";
 						after_wait_t.yield;
 						self.state = 'pruned';
 						self.pattern.stop;
@@ -322,17 +334,67 @@ s.waitForBoot({
 		},
 		/*! stop and cleanup a particular synth, and associated patterns and lfos */
 		cull: { |self, min_cull_t=1, max_cull_t=1, min_wait_t=0, max_wait_t=0|
-			self.players.do({|player, i| player.prune;});
+			self.players.do({|player, i|
+				if (player.state == 'planted' || player.state == 'flowering') {
+					player.prune(prune_t: rrand(min_cull_t, max_cull_t), after_wait_t: rrand(min_wait_t, max_wait_t));
+				};
+			});
 			self.players.reverseDo({|item, i| self.players.pop.postln;});
 		},
 		/*! run a loop that will randomly launch and delete chaosc synths */
-		play: { |self| }
+		kertesz: { |self, stages = #[[1, 5], [2, 5], [0, 2]], cycle_t=1|
+			var start_t = thisThread.seconds;
+			var stage = 0;
+			var n_stages = stages.size;
+			var current_count = stages[stage][0];
+			var current_t = stages[stage][1];
+			var current_end_t = start_t + current_t;
+			postf("startt % stage % current_count % end_t %\n", start_t, stage, current_count, current_end_t);
+			self.postln;
+			self.kert_runner = Routine({
+				stages.postln;
+				while { stage < stages.size } {
+					var running = List.new();
+					self.players.do ({ |item, i|
+						postf("examinging % %\n", item.state, item.synth_n.nodeID);
+						if (item.state == 'planted' || item.state == 'flowering') {
+							running.add(item);
+						};
+					});
+					running;
+					case (
+						{ running.size < current_count }, {
+							postf("spawning handle %\n", self.spawn.synth_n.nodeID);
+						},
+						{ running.size > current_count }, {
+							postf("pruning handle %\n", running[0].synth_n.nodeID);
+							running[0].prune(5, 1);
+						}
+					);
+					cycle_t.yield;
+					if (thisThread.seconds > current_end_t) {
+						stage = stage + 1;
+						if (stage < stages.size) {
+							current_count = stages[stage][0];
+							current_t = stages[stage][1];
+							current_end_t = current_end_t + current_t;
+							postf("move to stage %, count %, endt %\n", stage, current_count, current_end_t);
+						};
+					};
+				};
+				"doing a full cull ...".postln;
+				self.cull(min_cull_t: 5.0, max_cull_t: 10.0, min_wait_t: 0, max_wait_t: 5.0);
+				self.kert_runner = nil;
+			}).play;
+		}
 	)
 })
 )
 
+~k0rok.kertesz(stages: #[[0, 2], [1, 60], [2, 120], [3, 90], [4, 30], [0, 10]], cycle_t: 1)
+
 p = ~k0rok.spawn
 p.prune(10, 1)
 ~k0rok.cull
-
+~stages.size
 ~clouds.set(\pitch, -3.7)

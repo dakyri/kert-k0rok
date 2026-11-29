@@ -355,8 +355,8 @@ s.waitForBoot({
 				stages.postln;
 				while { stage < stages.size } {
 					var running = List.new();
+					postf("check status at %\n", thisThread.seconds-start_t);
 					self.players.do ({ |item, i|
-						postf("examinging % %\n", item.state, item.synth_n.nodeID);
 						if (item.state == 'planted' || item.state == 'flowering') {
 							running.add(item);
 						};

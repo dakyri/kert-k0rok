@@ -193,7 +193,7 @@ s.waitForBoot({
 					var pan_lfrate = rrand(1, 1.5);
 					var x_base = rrand(0.4, 0.7);
 					var fb_base = rrand(0.05, 0.15);
-					var cutoff_base = rrand(0.6, 0.8);
+					var cutoff_base = rrand(0.6, 0.75);
 					var pat;
 
 					postf("synth %, freqA %, freqB %, cutoff %, fb % x % fall % %\n",
@@ -256,7 +256,7 @@ s.waitForBoot({
 						pan: Ndef(self.tos('pan_lf'),
 							{ SinOsc.kr(pan_lfrate).linlin(-1, 1, panc - pan_w, panc + pan_w)}),
 						attackT: Pdup(2, Pwhite(1.0, Pkey(\generation))),
-						decayT: Pdup(2, Pwhite(0.5, Pkey(\generation)/2)),
+						decayT: Pdup(2, Pwhite(0.5, Pkey(\generation))),
 						gateT: Pdup(2, Pwhite(0.5, Pkey(\generation)/2)),
 						restT: Pdup(2, Pwhite(2*Pkey(\generation), 2.5 * Pkey(\generation))),
 						dur: Pseq([
@@ -396,5 +396,5 @@ s.waitForBoot({
 p = ~k0rok.spawn
 p.prune(10, 1)
 ~k0rok.cull
-~stages.size
+~cleanup.value
 ~clouds.set(\pitch, -3.7)
